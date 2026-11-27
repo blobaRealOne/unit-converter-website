@@ -4,6 +4,15 @@ Simple self-hosted unit converting website.
 
 Project idea based from [roadmap.sh](https://roadmap.sh/projects/unit-converter).
 
+## Preview
+
+<p align="center">
+    <img src=".github/images/main-page.png"
+    width="48%" alt="Main page">
+    <img src=".github/images/result-page.png"
+    width="48%" alt="Conversion result">
+</p>
+
 > [!WARNING]
 > This probably should be obvious, but this project is not production-ready.
 
