@@ -1,9 +1,15 @@
 import unittest
+from typing import override
 
 from src.main import webpage_result_mod_rt
+from tests.logging_utils import IsolatedLoggingTestCase
 
 
-class TestWebpageResult(unittest.TestCase):
+class TestWebpageResult(IsolatedLoggingTestCase):
+    @override
+    def setUp(self):
+        super().setUp()
+
     def test_length_conversion(self):
         data = {
             "input_data": ["1500"],

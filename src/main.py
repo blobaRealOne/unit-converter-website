@@ -1,6 +1,3 @@
-# TODO
-# 1. Add screenshots of work in README.md
-# 2. Add Describtion block on github
 """Provide a simple web-based unit conversion application.
 
 The application uses the standard library's HTTP server to handle
@@ -11,12 +8,14 @@ Conversions use category-specific base units, with custom conversion
 functions for units that require an offset or a different scale.
 """
 
+import logging
 import math
 from collections.abc import Callable
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from typing import NotRequired, TypedDict
+from typing import NotRequired, TypedDict, override
 from urllib.parse import parse_qs, urlsplit
 
 BASE_PATH = Path(__file__).resolve().parent
@@ -27,6 +26,8 @@ HTML_RESULT_TEMPLATE = (BASE_PATH / "webpage_result.html").read_text(encoding="u
 MAX_BODY_SIZE = 8 * 1024
 
 TempFunc = Callable[[float], float]
+
+logger = logging.getLogger(__name__)
 
 
 class UnitInfo(TypedDict):
@@ -236,9 +237,11 @@ class RequestHandler(BaseHTTPRequestHandler):
             return
         try:
             html_result_b = webpage_result_mod_rt(data)
-        except ValueError, KeyError, IndexError:
+        except (ValueError, KeyError, IndexError) as exc:
+            logger.info("Conversion rejected: %s", exc)
             self.redirect("/?error=1")
             return
+        logger.info("Conversion request processed successfully")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
@@ -256,6 +259,24 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.send_response(303)
         self.send_header("Location", location)
         self.end_headers()
+
+    @override
+    def log_message(self, format: str, *args: object) -> None:
+        """Log an HTTP request message at INFO level.
+
+        Overrides the default request logging behavior to route
+        HTTP access logs through the application logger.
+        """
+        logger.info("%s - %s", self.address_string(), format % args)
+
+    @override
+    def log_error(self, format: str, *args: object) -> None:
+        """Log an HTTP error message at WARNING level.
+
+        Overrides the default error logging behavior to route
+        HTTP error messages through the application logger.
+        """
+        logger.warning("%s - %s", self.address_string(), format % args)
 
 
 def webpage_main_mod_rt(measure_unit: str, error_happened: bool = False) -> bytes:
@@ -353,6 +374,11 @@ def webpage_result_mod_rt(data: dict[str, list[str]]) -> bytes:
     res_block = f"<p>{val_str} {u_from['symbol']} = {res_str} {u_to['symbol']}</p>"
     page_setup = {"title": "Result Page", "calc_res": res_block}
     html_result_mod = HTML_RESULT_TEMPLATE.format_map(page_setup)
+    logger.debug(
+        "Conversion completed: %s -> %s",
+        unit_from,
+        unit_to,
+    )
     return html_result_mod.encode("utf-8")
 
 
@@ -382,8 +408,36 @@ def format_number(value: float) -> str:
 
 
 if __name__ == "__main__":
+    log_path = BASE_PATH / "logfile.log"
+    formatter = logging.Formatter(
+        fmt="%(asctime)s - [%(levelname)s] %(name)s -> %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+
+    file_handler = RotatingFileHandler(
+        log_path,
+        maxBytes=1_000_000,
+        backupCount=3,
+        encoding="utf-8",
+    )
+
+    console_handler = logging.StreamHandler()
+
+    console_handler.setFormatter(formatter)
+
+    logger.addHandler(file_handler)
+    logger.addHandler(console_handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+
     server = ThreadingHTTPServer(("localhost", 8000), RequestHandler)
+
+    logger.info("Starting HTTP server on localhost:8000")
+
     try:
         server.serve_forever()
     except KeyboardInterrupt:
+        logger.info("Shutdown signal received")
+    finally:
         server.server_close()
+        logger.info("HTTP server stopped")

@@ -1,9 +1,15 @@
 import unittest
+from typing import override
 
 from src.main import format_number
+from tests.logging_utils import IsolatedLoggingTestCase
 
 
-class TestFormatNumber(unittest.TestCase):
+class TestFormatNumber(IsolatedLoggingTestCase):
+    @override
+    def setUp(self):
+        super().setUp()
+
     def test_integer(self):
         self.assertEqual(format_number(1000.0), "1000")
 

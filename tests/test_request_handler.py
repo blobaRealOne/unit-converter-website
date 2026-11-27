@@ -4,11 +4,13 @@ from typing import override
 from unittest.mock import Mock, patch
 
 from src.main import RequestHandler
+from tests.logging_utils import IsolatedLoggingTestCase
 
 
-class TestRequestHandler(unittest.TestCase):
+class TestRequestHandler(IsolatedLoggingTestCase):
     @override
     def setUp(self):
+        super().setUp()
         self.handler = Mock()  # pyright: ignore[reportUninitializedInstanceVariable, reportUnannotatedClassAttribute]
         self.handler.path = "/"
         self.handler.wfile = BytesIO()
